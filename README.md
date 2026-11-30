@@ -6,7 +6,7 @@ A self-hosted media downloader with Telegram integration and a modern web dashbo
 
 [![DownLee demo](demo/downlee-demo.webp)](demo/downlee-demo.mp4)
 
-**[Watch the full demo with music (84 s, 1080p)](demo/downlee-demo.mp4)** — everything in it runs on invented data: made-up downloads, a fake seedbox and procedurally generated videos.
+**[Watch the full demo with music (84 s, 1080p)](demo/downlee-demo.mp4)**
 
 ## Screenshots
 
