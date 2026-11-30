@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Text layers for the DownLee demo video. Rendered one at a time, transparent, 1920x1080:
+     text.html?id=<asset>  (render_assets.py lists them with text.html?list). Font: Manrope (OFL). -->
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Manrope; font-weight: 500; src: url(../assets/manrope_medium.ttf); }
+@font-face { font-family: Manrope; font-weight: 600; src: url(../assets/manrope_semibold.ttf); }
+@font-face { font-family: Manrope; font-weight: 700; src: url(../assets/manrope_bold.ttf); }
+@font-face { font-family: Manrope; font-weight: 800; src: url(../assets/manrope_extrabold.ttf); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+body { font-family: Manrope, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; position: relative; }
+.abs { position: absolute; left: 0; right: 0; text-align: center; }
+.huge { font-weight: 800; font-size: 132px; letter-spacing: -4px; line-height: 1; }
+.shadow { text-shadow: 0 6px 40px rgba(0,0,0,.55); }
+.cap { position: absolute; left: 0; right: 0; top: 902px; text-align: center; }
+.eyebrow { font-weight: 700; font-size: 19px; letter-spacing: 5px; text-transform: uppercase; color: #7fd8ff; }
+.eyebrow b { color: #8be36a; font-weight: 800; margin-right: 14px; }
+.title { font-weight: 800; font-size: 46px; letter-spacing: -0.0174em; margin-top: 8px; }
+.qbig { display: inline-block; white-space: nowrap; font-weight: 800; font-size: 112px; letter-spacing: -0.0174em; line-height: 1.2; }
+.sub.answer { color: #eef2f8; font-weight: 600; font-size: 30px; margin-top: 10px; }
+.sub { font-weight: 500; font-size: 25px; color: #aeb6c4; margin-top: 8px; }
+.pill { display: inline-flex; align-items: center; gap: 16px; padding: 18px 34px; border-radius: 999px;
+        background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.16); font-weight: 700; font-size: 38px; }
+.pill svg { width: 40px; height: 40px; }
+.tagline { font-weight: 600; font-size: 28px; color: #aeb6c4; letter-spacing: .2px; }
+.tagline i { font-style: normal; color: #fff; }
+</style></head>
+<body>
+<script>
+const GH = `<svg viewBox="0 0 16 16" fill="#fff"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>`;
+// Title-led sections: the question shows big ({key}_big), shrinks into the caption title
+// ({key}_title) under the screen; the eyebrow ({key}_eye) and the answer ({key}_sub) fade in.
+// Keys are the grid slots in timeline.py.
+const QA = {  // key: [no, eyebrow, question / title, answer]
+  laggy:   ["01", "Everything", "Downloads all over the place?", "One live list: Telegram, YouTube & 1000+ sites, your seedbox"],
+  servers: ["02", "Links", "Just paste a link?", "Pick the quality. It queues, downloads and resumes on its own"],
+  signin:  ["03", "Seedbox", "Torrents on a seedbox?", "Transmission and qBittorrent side by side. Bring files home in one click"],
+  subs:    ["04", "Queue", "Ten downloads, one uplink?", "A real queue: set the limit, drag to reorder, stop or resume all"],
+  details: ["05", "Renaming", "Messy release names?", "Rename rules clean them up before the first byte lands"],
+  library: ["06", "Files", "Where did it all land?", "A file manager for every disk, with video contact sheets"],
+  control: ["07", "Player", "Watch it right here?", "Stream in the browser: subtitles, full details, even 180°/360° VR"],
+  snooze:  ["08", "Insight", "What happened while you were away?", "Analytics, speed tests and scheduled jobs, all in one place"],
+};
+const capPart = (k, part) => {
+  const [no, ch, q, a] = QA[k];
+  const hide = (p) => part === p ? "" : ' style="visibility:hidden"';
+  return `<div class="cap"><div class="eyebrow"${hide("eye")}><b>${no}</b>${ch}</div>` +
+         `<div class="title"${hide("title")}>${q}</div><div class="sub answer"${hide("sub")}>${a}</div></div>`;
+};
+const capBig = (k) => `<div class="abs" style="top:500px; transform:translateY(-50%)"><span class="qbig">${QA[k][2]}</span></div>`;
+const ASSETS = {
+  brand_word: `<div class="abs huge shadow" style="top:650px; font-size:118px">DownLee</div>`,
+  brand_sub: `<div class="abs" style="top:800px"><span class="tagline">The self-hosted download manager for your <i>home server</i>.</span></div>`,
+  end_word: `<div class="abs huge shadow" style="top:590px; font-size:124px">DownLee</div>`,
+  end_url: `<div class="abs" style="top:762px"><span class="pill">${GH}github.com/ribinroy/telegram-auto-downloader</span></div>`,
+  end_tag: `<div class="abs" style="top:886px"><span class="tagline"><i>Telegram</i>, <i>1000+ sites</i>, <i>your seedbox</i>. One dashboard, on your own server.</span></div>`,
+};
+for (const k of Object.keys(QA)) {
+  for (const part of ["eye", "title", "sub"]) ASSETS[`${k}_${part}`] = capPart(k, part);
+  ASSETS[`${k}_big`] = capBig(k);
+}
+const qs = new URLSearchParams(location.search), id = qs.get("id");
+if (qs.has("list")) {
+  document.body.innerHTML = `<pre id="ids">${Object.keys(ASSETS).join("\n")}</pre>`;
+} else {
+  document.body.innerHTML = ASSETS[id] || `<div class="abs" style="top:400px">missing: ${id}</div>`;
+  const q = document.querySelector(".qbig");
+  if (q) { let fs = 112; while (q.offsetWidth > 1560 && fs > 60) { fs -= 2; q.style.fontSize = fs + "px"; } }
+}
+</script>
+</body></html>

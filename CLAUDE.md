@@ -60,6 +60,10 @@ Main Thread
 |- .env                             # Configuration (gitignored)
 |- .env.example                     # Config template
 |- telegram_downloader.service      # systemd service file
+|- screenshots/                     # README screenshots (taken from the demo server)
+|- mock/                            # demo server on invented data + the product video (mock/README.md)
+|  |- demo/                         #   make_media.sh, server.py (seeded SQLite, fake seedbox/torrents/yt-dlp), shoot.py
+|  '- video/                        #   record.py (takes), compose.py, music.py, timeline.py -> downlee-demo.mp4/.webp
 |
 |- backend/
 |  |- main.py                       # App initialization & thread orchestration
@@ -347,8 +351,8 @@ Live filesystem access - every call reads the disk, nothing is indexed or cached
 - `GET /api/video/stream/<id>` - Range-request video streaming
 - `GET /api/video/subtitles/<id>` - Subtitle tracks of a finished download (see **Video player** below); `GET /api/video/subtitle/<id>?track=` serves one as WebVTT (`@media_token_required` - it is a `<track src>`). The explorer twins are `POST /api/files/subtitles` `{path}` and `GET /api/files/subtitle?path=&track=`
 - `GET /api/video/info/<id>` - Full technical details of a finished download's file for the player's info panel (`backend/media_info.py`, ffprobe run live): `{file: {name, path, size, modified}, container: {format, format_long, duration, bitrate, tags}, streams: [{index, type, codec, profile, language, title, default, forced, bitrate, + video: width/height/aspect/fps/pix_fmt/bit_depth/color_*/hdr/attached_pic, + audio: channels/channel_layout/sample_rate}], chapters: [{start, end, title}]}`. `hdr` is 'HDR10 (PQ)' / 'HLG' / 'Dolby Vision'; MKV's per-stream bitrate comes from its `BPS` tag. 404 missing, 422 not media, 504 probe timeout. The explorer twin is `POST /api/files/info` `{path}` (local only; a `vps:` path is a 400)
-- `GET /api/video/thumbs/<id>` - Thumbnail list
-- `GET /api/video/thumb/<id>/<filename>` - Single thumbnail
+- `GET /api/thumbs/<id>` - Thumbnail list (the downloads list's hover preview)
+- `GET /api/thumbs/<id>/<filename>` - Single thumbnail
 
 ### Settings
 - `GET/POST /api/settings/cookies` - yt-dlp cookies
@@ -1190,6 +1194,28 @@ frontend's devDependencies (`@vitest/coverage-v8`); `.coveragerc` omits
   `isPendingPull` (TorrentStatusPanel), `isTorrentFile`, `magnetName`.
 - Vitest config is separate from `vite.config.ts` so a build never loads the
   test setup (and the service-worker plugin never runs in a test).
+
+## Demo Server & Product Video
+
+`mock/` runs the real `WebApp` on invented data for screenshots and the demo video - see
+`mock/README.md`. `mock/demo/server.py DEMO_DIR --fresh --media /tmp/media` redirects
+`DATABASE_URL`/`DOWNLOAD_DIR`/`SCREENSHOTS_DIR` before `backend.config` is imported (same rule as
+`tests/conftest.py`), seeds SQLite, patches the outside world at its boundary (`open_vps_sftp` ->
+a `FakeSFTP`, the torrent dispatchers imported into `routes/torrent.py`, `vps_usage_snapshot`,
+`files.list_roots` so the host's disks never show, a fake yt-dlp `check_url`) and runs a ticker
+that emits the real `download:progress`/`status`/`stats` events. Sign in as `demo` /
+`demo-password-1`; `POST /demo/reset` rewinds the live downloads. Nothing in it is imported by
+the app or the tests.
+
+- **Keep the fakes in step with the real shapes.** A new field in `torrent_list()`/
+  `torrent_details()` or the seedbox usage blob should be added to the fakes, or the demo (and the
+  next video) shows a gap.
+- **When a feature changes how a page looks, re-shoot**: `mock/demo/shoot.py` for screenshots,
+  `RECORD=1 mock/video/make_video.sh` for the video. Takes are Playwright scripts in
+  `mock/video/record.py` (selectors: `aria-label`s, `data-path`, `title`s), so a renamed label
+  breaks a take - it prints which and keeps what it recorded.
+- Screencast frames arrive at CSS-pixel size (1440x810), not device pixels, so `compose.py`
+  keeps its push-in crops gentle (~1.3x).
 
 ## Development Commands
 
