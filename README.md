@@ -106,7 +106,7 @@ A self-hosted media downloader with Telegram integration and a modern web dashbo
 ## Quick Start
 
 ```bash
-git clone https://github.com/ribinroy/telegram-auto-downloader.git downlee
+git clone https://github.com/ribinroy/DownLee.git downlee
 cd downlee
 make up
 ```
