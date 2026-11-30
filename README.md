@@ -6,21 +6,19 @@ A self-hosted media downloader with Telegram integration and a modern web dashbo
 
 [![DownLee demo](demo/downlee-demo.webp)](demo/downlee-demo.mp4)
 
-**[Watch the full demo with music (84 s, 1080p)](demo/downlee-demo.mp4)**
+**[Watch the full demo with music (96 s, 1080p)](demo/downlee-demo.mp4)**
 
 ## Screenshots
 
-### Dashboard
-![Dashboard](screenshots/Dashboard.png)
-
-### Download in Progress
-![Download in Progress](screenshots/Download%20in%20progress.png)
-
-### URL Downloader
-![URL Downloader](screenshots/URL%20Downloader.png)
-
-### Analytics
-![Analytics](screenshots/Analytics.png)
+| | |
+|---|---|
+| ![Downloads](screenshots/downloads.png) **Downloads** — live progress, speed and ETA; the rest wait their turn | ![Thumbnail preview](screenshots/preview.png) **Previews** — hover a finished video for a carousel of frames |
+| ![Add a URL](screenshots/add-url.png) **Add a URL** — formats from yt-dlp, pick the quality | ![Download queue](screenshots/queue.png) **Queue** — limits, drag to reorder, stop / resume all |
+| ![Seedbox](screenshots/seedbox.png) **Seedbox** — watched folders, quota and traffic, pull home in a click | ![Torrents](screenshots/torrents.png) **Torrents** — Transmission and qBittorrent, live |
+| ![Torrent details](screenshots/torrent-details.png) **Torrent details** — per-file progress, skip, priority, rename | ![File explorer](screenshots/explorer.png) **File explorer** — every disk, video contact sheets |
+| ![Player](screenshots/player.png) **Player** — stream in the browser, with subtitles | ![Media details](screenshots/media-info.png) **Media details** — every stream, read live with ffprobe |
+| ![VR player](screenshots/vr-player.png) **VR** — 180°/360°, mono or stereo, WebXR | ![Rename rules](screenshots/rename-rules.png) **Rename rules** — clean names before the first byte |
+| ![Analytics](screenshots/analytics.png) **Analytics** — activity, sources, authors, hours | ![Speed test](screenshots/speed-test.png) **Speed tests** — device ↔ server and server → internet |
 
 ## Features
 
@@ -320,184 +318,6 @@ By default the server binds to `0.0.0.0` — this is intended for use on a **tru
 - All `/api/*` routes require a token, but `/metrics` (Prometheus) is **unauthenticated** by design — anyone who can reach the port can read download stats from it.
 - Change the default `admin`/`admin` credentials before the dashboard is reachable by anyone else. The app forces this on first login and refuses `admin` as the new password (minimum 8 characters).
 - To bind to a specific interface instead of all of them, set `WEB_HOST` in `.env` (e.g. `WEB_HOST=192.168.1.10`, or `127.0.0.1` when fronted by a local reverse proxy).
-
-## API Endpoints
-
-All `/api/*` routes need a token (`Authorization: Bearer …`); media routes take a media token.
-
-### Auth
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/auth/login` | POST | Login; returns an access token + refresh token |
-| `/api/auth/refresh` | POST | Exchange a refresh token for a new pair (rotates it) |
-| `/api/auth/logout` | POST | Revoke this device's session |
-| `/api/auth/logout-all` | POST | Revoke every session for the account |
-| `/api/auth/sessions` | GET | List active sessions (device, IP, last used) |
-| `/api/auth/sessions/<id>` | DELETE | Revoke one session |
-| `/api/auth/media-token` | GET | Mint a token scoped to the media routes |
-| `/api/auth/verify` | GET | Verify the access token |
-| `/api/auth/password` | POST | Change password (revokes other sessions) |
-
-### Downloads & queue
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/downloads` | GET | List downloads (supports `search`, `filter`, `sort_by`, `sort_order`, `author`, `limit`, `offset`, `include_hidden`) |
-| `/api/authors` | GET | Distinct author values for filtering |
-| `/api/stats` | GET | Statistics |
-| `/api/analytics` | GET | Analytics data |
-| `/api/url/check` | POST | Check URL formats |
-| `/api/url/download` | POST | Start a URL download |
-| `/api/retry` | POST | Retry/resume a failed or stopped download (joins the queue when no slot is free) |
-| `/api/stop` | POST | Stop a download (a waiting one leaves the queue) |
-| `/api/pause` / `/api/resume` | POST | Pause/resume a Telegram download |
-| `/api/delete` | POST | Soft-delete a download |
-| `/api/queue` | GET | Limits, running and waiting downloads |
-| `/api/queue/limits` | PUT | Set the global limit and per-source caps |
-| `/api/queue/reorder` | POST | Reorder running + waiting downloads |
-| `/api/queue/start-now` | POST | Start a waiting download past the limit |
-| `/api/queue/stop-all` / `/api/queue/resume-all` | POST | Stop everything / queue every stopped and paused download |
-| `/api/downloads/<id>/files` | GET | The files inside a VPS folder pull and how far each is |
-| `/api/downloads/<id>/files/status` | POST | Pause, skip or clear files of a folder pull |
-| `/api/downloads/<id>/projection` | GET/PUT | The VR projection picked for a download |
-| `/api/video/check/<id>` | GET | What's on disk for a download (video, folder or file) |
-| `/api/video/stream/<id>` | GET | Stream video for playback |
-| `/api/video/subtitles/<id>` / `/api/video/subtitle/<id>` | GET | List subtitle tracks / one track as WebVTT |
-| `/api/video/info/<id>` | GET | Full ffprobe details (streams, container, chapters) |
-| `/api/thumbs/<id>` / `/api/thumbs/<id>/<file>` | GET | A download's hover-preview thumbnails |
-
-### File explorer
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/files/roots` | GET | Disks, folders and DownLee's destination folders |
-| `/api/files/list` | POST | List a folder (local, or `vps:` for the seedbox) |
-| `/api/files/mkdir` / `rename` / `delete` / `transfer` / `upload` | POST | Write operations (delete trashes unless `permanent`) |
-| `/api/files/search` / `size` / `text` | POST | Recursive search, folder size, text preview |
-| `/api/files/thumb` | GET | Cached thumbnail / video contact sheet |
-| `/api/files/thumb/warm` / `thumb/status` | POST | Queue a page of previews / poll their state |
-| `/api/files/info` / `subtitles` | POST | Media details / subtitle tracks of a file |
-| `/api/files/subtitle` | GET | One subtitle track as WebVTT |
-| `/api/files/stream` / `download` | GET | Range-streamed file access |
-| `/api/files/transfers` | GET | Background copy/move jobs and their progress |
-| `/api/files/transfers/<id>/files` | GET | A job's per-file states |
-| `/api/files/transfers/<id>/files/pause` | POST | Pause or resume files of a job |
-| `/api/files/transfers/<id>/cancel` | POST | Cancel a job |
-| `/api/files/transfers/<id>` | DELETE | Dismiss a finished job |
-
-### VPS & torrents
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/settings/vps` | GET/POST/DELETE | VPS SSH connection config |
-| `/api/settings/vps/test` | POST | Test the VPS SSH connection |
-| `/api/settings/vps/browse` / `/api/settings/local/browse` | POST | Browse remote / local folders (folder pickers) |
-| `/api/settings/vps/folders` | GET/POST | List/add watched VPS folders |
-| `/api/settings/vps/folders/<id>` | PATCH/DELETE | Update specs (`auto_sync`, `folder`, `is_secured`) or remove a folder |
-| `/api/settings/vps/folders/<id>/delete-impact` | GET | Which hidden downloads removing it would reveal |
-| `/api/vps/files` | GET | Live listing of watched VPS folders |
-| `/api/vps/usage` | GET | Seedbox quota, traffic and server load |
-| `/api/vps/download` | POST | Download a VPS file/directory to the home server |
-| `/api/vps/delete-remote` | POST | Delete a file/directory on the VPS |
-| `/api/settings/torrent` | GET/POST/DELETE | Torrent client config (POST/DELETE take a `client`) |
-| `/api/settings/torrent/test` | POST | Test a client connection |
-| `/api/settings/torrent/telegram-default` | POST | Global fallback client for Telegram magnets |
-| `/api/settings/torrent/stop-on-complete` | POST | Stop a client's torrents seeding once finished |
-| `/api/settings/torrent/hidden` | POST | Hide a client from the default view |
-| `/api/settings/telegram/channels/<id>` | PATCH | Set a channel's magnet torrent client |
-| `/api/torrent/add` / `/api/torrent/add-file` | POST | Send a magnet / a `.torrent` file to a client |
-| `/api/torrent/list` | GET | Live torrent status for a client (`?client=`) |
-| `/api/torrent/details` | GET | One torrent's files, totals and trackers (`?client=&hash=`) |
-| `/api/torrent/files/priority` | POST | Skip files or set their priority |
-| `/api/torrent/files/download` | POST | Pull single files of a torrent to DownLee |
-| `/api/torrent/rename` | POST | Rename a torrent or one of its files |
-| `/api/torrent/action` | POST | Start / force-start / stop / remove / verify torrents |
-
-### Settings & jobs
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/mappings` | GET/POST | Per-source download specs (folder, quality, hidden) |
-| `/api/mappings/<id>` | PUT/DELETE | Update or delete a source spec |
-| `/api/settings/rename-rules` | GET/POST | Filename rewrite rules |
-| `/api/settings/rename-rules/<id>` | PUT/DELETE | Update or delete a rule |
-| `/api/settings/rename-rules/test` | POST | Preview rules against real filenames |
-| `/api/settings/rename-rules/apply` | POST | Replay rules over existing files (dry run by default) |
-| `/api/settings/cookies` | GET/POST | yt-dlp cookies |
-| `/api/jobs/ytdlp-version` | GET | Current yt-dlp version |
-| `/api/jobs/ytdlp-upgrade` | POST | Upgrade yt-dlp |
-| `/api/jobs/sync-thumbnails` | POST | Generate missing thumbnails and clean up orphans |
-| `/api/jobs/check-files` | POST | Mark which finished downloads are still on disk |
-| `/api/jobs/schedules` | GET | Every job with its schedule and next run |
-| `/api/jobs/schedules/<job_id>` | PUT | Set a job's time and weekdays |
-| `/api/settings/vr` | GET/POST | The headset feed key (create, regenerate, disable) |
-| `/vr/<key>/heresphere` / `/vr/<key>/deovr` | GET | The headset library feed (the key is the credential) |
-| `/api/speedtest/ping` / `download` / `upload` | GET/POST | The device ↔ server speed test endpoints |
-| `/api/speedtest/internet` | GET/POST/DELETE | Run, poll or cancel the server → internet test |
-| `/api/speedtest/results` | GET/POST | Speed test history |
-| `/api/speedtest/results/<id>` | DELETE | Delete one result |
-| `/metrics` | GET | Prometheus metrics (unauthenticated) |
-
-## Database Schema
-
-### Downloads Table
-
-| Column | Type | Description |
-|--------|------|-------------|
-| `id` | Integer | Primary key |
-| `message_id` | String | UUID (yt-dlp, VPS) or Telegram message ID |
-| `file` | String | Filename |
-| `status` | String | `downloading`, `waiting`, `done`, `failed`, `stopped`, `paused` |
-| `progress` | Float | 0-100% |
-| `speed` | Float | KB/s |
-| `error` | Text | Error message if failed |
-| `downloaded_bytes` | BigInteger | Bytes downloaded so far |
-| `total_bytes` | BigInteger | Total file size |
-| `pending_time` | Float | Estimated seconds remaining |
-| `downloaded_from` | String | `telegram`, `vps`, or domain name (e.g. `youtube`) |
-| `url` | Text | Source URL (yt-dlp) or remote path (VPS) |
-| `queue_position` | Integer | Rank in the download queue while waiting or running |
-| `format_id` | String | yt-dlp format chosen, so a resumed or queued download keeps its quality |
-| `dest_base` | String | Destination folder a VPS pull started with, when it can't be derived |
-| `file_meta` | Text (JSON) | Video/audio codec, resolution, bitrate, duration |
-| `thumb_count` | Integer | Thumbnails generated for the hover preview |
-| `file_count` | Integer | Files in a VPS folder pull (NULL for a single file) |
-| `file_status` | Text (JSON) | Per-file `paused` / `skipped` decisions in a folder pull |
-| `vr_projection` | String | VR projection picked in the player (NULL = guess from the name) |
-| `chat_id` | BigInteger | Telegram chat the message came from |
-| `file_deleted` | Boolean | Whether the physical file was deleted from disk |
-| `author` | String | Who initiated the download (see below) |
-| `deleted_at` | Timestamp | Soft-delete timestamp (NULL = not deleted) |
-| `created_at` | DateTime | When the download was created |
-| `updated_at` | DateTime | Last update time |
-
-### Author Tracking
-
-The `author` column tracks who initiated each download:
-
-- **Telegram downloads**: Stored as `username:user_id` (e.g. `johndoe:123456789`). Falls back to `post_author` for channel messages with signatures.
-- **Web (DownLee) downloads**: Stored as the logged-in user's username (e.g. `admin`).
-
-The UI displays only the name portion (before `:`) and shows the full `name:id` in a tooltip on hover.
-
-### Soft Delete
-
-Downloads, watched folders, source settings, rename rules and bot queries use a `deleted_at` timestamp instead of being erased. A row is active when `deleted_at IS NULL`. Columns that must be unique (a source's name, a bot query's key) are unique among live rows only, so a deleted entry never blocks adding the same one again.
-
-### The Download Queue
-
-There's no separate queue table: the queue is the `waiting` and `downloading` rows of `downloads`, ordered by `queue_position`. A download that finishes, fails, stops or is paused leaves the queue automatically.
-
-### Other Tables
-
-- `download_type_maps` — per-source specs: `downloaded_from`, `folder`, `quality`, `is_secured`, `deleted_at`
-- `vps_watch_folders` — watched VPS folders: remote `path`, owning connection (`host`/`port`/`username`), `auto_sync`, local destination `folder`, `is_secured`, `deleted_at`
-- `rename_rules` — filename rewrite rules, in order, with `deleted_at`
-- `bot_queries` — Telegram bot keyword → shell snippet, with `deleted_at`
-- `settings` — key-value store (VPS connection, torrent client config, download limits, job schedules, …; secrets encrypted)
-- `users` / `user_sessions` — web login accounts and their signed-in devices
-- `speed_tests` — one row per speed test run (both kinds), shared by every device
 
 ## Prometheus Metrics
 
