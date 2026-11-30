@@ -442,35 +442,39 @@ PLAYER_SHOTS = [(0, "player", 17.6), (2.5, "player", 32.0), (5.0, "player", 47.0
 # inside a Framed scene count from the moment the screen has landed (one bar after the start) and
 # sit on the beat grid (0.5 s).
 F = Framed
-DLG = (160, 60, 1600, 900)          # the add-URL dialog
+DLG = (140, 70, 1640, 922)          # the add-URL dialog (it grows to ~86% of the height)
 MODAL = (200, 30, 1520, 855)         # a centred modal (torrent details)
 QUEUE = (230, 130, 1460, 821)        # the queue sheet
 POPUP = (240, 60, 1440, 810)         # a row's thumbnail preview, low in the list
 RULES = (440, 250, 1440, 810)        # the rename preview
 SCENES = [
     (B(TL.COUNT_IN), B(TL.LAGGY), "count_in", None),
-    # 01 everything: the live list, then a finished row's preview
+    # 01 everything: the live list, pause a download, resume it (it joins the waiting list),
+    # then a finished row's preview
     (B(TL.LAGGY), B(TL.SERVERS), "framed", F("laggy", [
-        (0, "downloads", 0.4), (2.5, "downloads", 9.6, {"crop_from": FULL, "crop": POPUP, "zoom_at": 0.6})])),
+        (0, "downloads", 1.6), (5.6, "downloads", 14.2, {"crop_from": FULL, "crop": POPUP, "zoom_at": 0.3})])),
     # 02 links: paste, formats, pick 4K, it lands at the top of the list
     (B(TL.SERVERS), B(TL.BRAND), "framed", F("servers", [
-        (0, "addurl", 4.6, {"crop": DLG, "speed": 1.5}), (2.5, "addurl", 10.9, {"crop": DLG}),
-        (5.0, "addurl", 13.9)])),
+        (0, "addurl", 2.6, {"crop": DLG, "speed": 1.5}), (3.9, "addurl", 8.6, {"crop": DLG}),
+        (5.4, "addurl", 10.9)])),
     (B(TL.BRAND), B(TL.SIGNIN), "brand", None),
-    # 03 seedbox: files, Transmission, qBittorrent, a torrent's files
+    # 03 seedbox: pull a folder home, Transmission, qBittorrent, a torrent's files
     (B(TL.SIGNIN), B(TL.SUBS), "framed", F("signin", [
-        (0, "seedbox", 0.3), (1.5, "seedbox", 3.4), (4.0, "seedbox", 7.3),
-        (6.5, "seedbox", 10.9, {"crop_from": FULL, "crop": MODAL, "zoom_at": 0.2})])),
-    # 04 queue: open it, drag a waiting download to the front
+        (0, "seedbox", 1.6), (5.0, "seedbox", 7.0), (8.5, "seedbox", 11.2),
+        (9.8, "seedbox", 13.8, {"crop_from": FULL, "crop": MODAL, "zoom_at": 0.1})])),
+    # 04 queue: the waiting list - drag one to the front, stop all, resume all
     (B(TL.SUBS), B(TL.DETAILS), "framed", F("subs", [
-        (0, "queue", 2.4, {"crop_from": FULL, "crop": QUEUE, "zoom_at": 1.0, "zoom": 0.9}),
-        (2.0, "queue", 6.5, {"crop": QUEUE})])),
+        (0, "queue", 2.6, {"crop_from": FULL, "crop": QUEUE, "zoom_at": 0.6, "zoom": 0.9}),
+        (2.0, "queue", 7.2, {"crop": QUEUE, "speed": 1.3}),
+        (5.0, "queue", 15.6, {"crop": QUEUE, "speed": 2.0}),
+        (7.6, "queue", 24.8, {"crop": QUEUE})])),
     # 05 renaming: the rules and their effect on the library
     (B(TL.DETAILS), B(TL.LIBRARY), "framed", F("details", [
         (0, "rename", 0.2), (1.5, "rename", 3.6, {"crop_from": FULL, "crop": RULES, "zoom_at": 0.2})])),
-    # 06 files: into a folder, grid view, contact sheets filling in
+    # 06 files: into a folder, contact sheets, select two videos, copy, paste on another disk
     (B(TL.LIBRARY), B(TL.CONTROL), "framed", F("library", [
-        (0, "files", 2.0), (1.5, "files", 5.6)])),
+        (0, "files", 1.2), (1.6, "files", 4.6), (4.4, "files", 10.0, {"speed": 1.5}),
+        (7.2, "files", 14.4, {"speed": 2.2})])),
     # 07 player: subtitles, the details panel, a 360 video dragged around
     (B(TL.CONTROL), B(TL.SNOOZE), "framed", F("control", PLAYER_SHOTS)),
     # 08 insight

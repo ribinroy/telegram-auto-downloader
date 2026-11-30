@@ -13,18 +13,18 @@ BAR = BEAT * 4           # 2.0 s
 # (the names are the grid's slots, shared with music.py; the DownLee chapter in each is noted)
 COUNT_IN = 0             # one bar: stomp-stomp-clap count-in over drifting screens
 LAGGY = 1                # 01 Everything      - one live list
-SERVERS = 5              # 02 Links           - paste a URL, pick the quality
-BRAND = 9                # logo drop: "Meet DownLee"
-SIGNIN = 11              # 03 Seedbox         - torrents on the VPS, pulled home
-SUBS = 17                # 04 Queue           - limits, drag to reorder
-DETAILS = 21             # 05 Renaming        - clean names before the first byte
-LIBRARY = 24             # 06 Files           - the server's disks, contact sheets
-CONTROL = 28             # 07 Player          - stream, subtitles, details, VR
-SNOOZE = 33              # 08 Insight         - analytics, speed tests
-END = 37                 # end card
+SERVERS = 6              # 02 Links           - paste a URL, pick the quality
+BRAND = 10                # logo drop: "Meet DownLee"
+SIGNIN = 12              # 03 Seedbox         - torrents on the VPS, pulled home
+SUBS = 19                # 04 Queue           - limits, drag to reorder
+DETAILS = 25             # 05 Renaming        - clean names before the first byte
+LIBRARY = 28             # 06 Files           - the server's disks, contact sheets
+CONTROL = 34             # 07 Player          - stream, subtitles, details, VR
+SNOOZE = 39              # 08 Insight         - analytics, speed tests
+END = 43                 # end card
 END_BARS = 5
 TOTAL_BARS = END + END_BARS
-TOTAL = TOTAL_BARS * BAR            # 84.0 s
+TOTAL = TOTAL_BARS * BAR            # 96.0 s
 
 # title-led sections (each opens with its question in the centre for one bar)
 TITLED = [LAGGY, SERVERS, SIGNIN, SUBS, DETAILS, LIBRARY, CONTROL, SNOOZE]

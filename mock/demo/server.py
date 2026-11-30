@@ -43,6 +43,7 @@ ap.add_argument("--media", help="the library folder (DOWNLOAD_DIR); default DEMO
 ARGS = ap.parse_args()
 DEMO = Path(ARGS.demo_dir).resolve()
 DL = Path(ARGS.media).resolve() if ARGS.media else DEMO / "downloads"
+BACKUP = DL.parent / "backup"  # a second "disk" for the explorer (beside the library, so its path reads well)
 
 # --- redirect every writable path before backend.config is imported (it mkdirs at import) ---
 os.environ.update({
@@ -478,9 +479,7 @@ class FakeYtdlp:
             "formats": [
                 {"format_id": "571+251", "ext": "webm", "resolution": "7680x4320", "height": 4320, "width": 7680, "filesize": int(9.8 * GB), "has_audio": True, "tbr": 42000, "label": "4320p (8K) · webm"},
                 {"format_id": "315+251", "ext": "webm", "resolution": "3840x2160", "height": 2160, "width": 3840, "filesize": int(2.9 * GB), "has_audio": True, "tbr": 18000, "label": "2160p (4K) · webm"},
-                {"format_id": "308+251", "ext": "webm", "resolution": "2560x1440", "height": 1440, "width": 2560, "filesize": int(1.4 * GB), "has_audio": True, "tbr": 9000, "label": "1440p · webm"},
                 {"format_id": "299+140", "ext": "mp4", "resolution": "1920x1080", "height": 1080, "width": 1920, "filesize": int(760 * MB), "has_audio": True, "tbr": 4500, "label": "1080p · mp4"},
-                {"format_id": "298+140", "ext": "mp4", "resolution": "1280x720", "height": 720, "width": 1280, "filesize": int(390 * MB), "has_audio": True, "tbr": 2500, "label": "720p · mp4"},
                 {"format_id": "140", "ext": "m4a", "resolution": "audio only", "height": None, "filesize": int(31 * MB), "has_audio": True, "tbr": 128, "label": "Audio only · m4a"},
             ],
         }
@@ -491,19 +490,14 @@ class FakeYtdlp:
         name = f"{title or 'Video'}.{ext or 'webm'}"
         mid = str(uuid.uuid4())
 
-        def create(status):
+        def create(status, position):  # download_queue.admit's callback: status + place in line
             return db.add_download(name, status=status, progress=0, speed=0, message_id=mid,
                                    downloaded_from="youtube.com", url=url, total_bytes=int(filesize or 2 * GB),
-                                   author=author, format_id=format_id)
-        try:
-            status = admit("ytdlp", create)
-        except Exception:  # noqa: BLE001
-            create("downloading")
-            status = "downloading"
-        d = db.get_download_by_message_id(mid)
-        WEB.socketio.emit("download:new", d)
+                                   author=author, format_id=format_id, queue_position=position)
+        _, started = admit("ytdlp", create)
+        WEB.socketio.emit("download:new", db.get_download_by_message_id(mid))
         WEB.emit_stats()
-        return {"message_id": mid, "status": status if isinstance(status, str) else "downloading", "file": name}
+        return {"message_id": mid, "status": "downloading" if started else "waiting", "file": name}
 
 
 # ============================================================================ live progress
@@ -585,16 +579,62 @@ def main():
     rfs.list_roots = lambda *a, **k: []
     fs.list_roots = lambda: [r for r in (
         fs.describe_root(str(DL), "Media", "disk", "drive"),
-        fs.describe_root(str(DEMO / "backup"), "Backup", "disk", "drive"),
+        fs.describe_root(str(BACKUP), "Backup", "disk", "drive"),
         fs.describe_root(str(DL), "Downloads", "folder", "folder"),
     ) if r]
-    (DEMO / "backup" / "Photos 2026").mkdir(parents=True, exist_ok=True)
+    (BACKUP / "Photos 2026").mkdir(parents=True, exist_ok=True)
 
     from backend.web_app import WebApp
     WEB = WebApp(download_tasks={}, ytdlp_downloader=FakeYtdlp(), event_loop=asyncio.new_event_loop(),
                  telegram_downloader=None, vps_downloader=None)
     from flask import jsonify
     replace_view(WEB.app, "/api/vps/usage", "GET", lambda: jsonify(fake_usage()))
+
+    # the handlers that would do the work are not wired, so their buttons are faked at the route:
+    # the same status changes and events, with the ticker doing the "downloading"
+    from flask import request
+
+    def fake_stop_one(message_id, requeue=False):
+        message_id = str(message_id or "")
+        if not db.get_download_by_message_id(message_id):
+            return "Download not found"
+        status = "waiting" if requeue else "stopped"
+        db.update_download_by_message_id(message_id, status=status, speed=0, pending_time=None)
+        WEB.emit_status(message_id, status)
+        return None
+
+    WEB.stop_one_download = fake_stop_one
+
+    def fake_resume():
+        mid = str((request.json or {}).get("message_id") or "")
+        from backend.download_queue import admit_existing
+        d = db.get_download_by_message_id(mid)
+        if not d:
+            return jsonify({"error": "Download not found"}), 404
+        if admit_existing(d) == "queued":
+            return jsonify({"status": "waiting"})
+        db.update_download_by_message_id(mid, status="downloading", error=None)
+        WEB.emit_status(mid, "downloading")
+        return jsonify({"status": "downloading"})
+
+    def fake_vps_download():
+        data = request.json or {}
+        path = (data.get("path") or "").strip()
+        name = path.rstrip("/").rsplit("/", 1)[-1]
+        size = int(data.get("size") or 0) or int(rnd.choice([2.1, 4.4, 7.8]) * GB)
+        mid = str(uuid.uuid4())
+        from backend.download_queue import admit
+
+        def create(status, position):
+            return db.add_download(name, status=status, message_id=mid, downloaded_from="vps", url=path,
+                                   total_bytes=size, author=USER, queue_position=position)
+        _, started = admit("vps", create)
+        WEB.socketio.emit("download:new", db.get_download_by_message_id(mid))
+        WEB.emit_stats()
+        return jsonify({"message_id": mid, "status": "downloading" if started else "waiting", "file": name})
+
+    replace_view(WEB.app, "/api/resume", "POST", fake_resume)
+    replace_view(WEB.app, "/api/vps/download", "POST", fake_vps_download)
 
     @WEB.app.route("/demo/reset", methods=["POST"])
     def demo_reset():  # put the live part of the list back where it started (between takes)
@@ -604,10 +644,17 @@ def main():
             if d:
                 d.status, d.downloaded_bytes, d.progress, d.speed = status, int(total * done), round(done * 100, 1), speed
                 d.queue_position, d.deleted_at = (i + 1 if status in ("downloading", "waiting") else None), None
+        seeded = {x[0] for x in LIBRARY} | {x[0] for x in ACTIVE} | {x[0] for x in HISTORY_NAMES}
+        for d in s.query(database.Download).filter(database.Download.file.notin_(seeded)).all():
+            s.delete(d)  # anything a take started (a URL download, a VPS pull), even before a restart
         for d in s.query(database.Download).filter(database.Download.file.like("Glacier Lagoon%"),
                                                    ).all():
             s.delete(d)
         s.commit()
+        import shutil
+        for child in (BACKUP).iterdir():  # whatever a take pasted into the Backup drive
+            if child.name != "Photos 2026":
+                shutil.rmtree(child) if child.is_dir() else child.unlink()
         return jsonify({"ok": True})
 
     threading.Thread(target=lambda: make_thumbs(db, thumbs), daemon=True).start()

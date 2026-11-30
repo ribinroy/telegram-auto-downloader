@@ -151,73 +151,81 @@ def reset():
 # Each take: (route to open before recording, function(rec)). Keep each under ~14 s.
 
 def take_downloads(r):
+    """The live list; pause a download and resume it (it waits its turn); a finished row's preview."""
     p = r.page
-    r.wait(2.2)  # live progress at the top
-    r.glide(1415, 300, 0.9)  # off the list: a row passing under a still pointer would pop its preview
+    r.wait(1.6)
+    row = p.locator("div.relative.rounded-xl", has_text="Ridgeline - Full Documentary.mp4").first
+    r.click(row.locator("button:has(svg.lucide-pause)").first, 0.8)
+    r.wait(1.8)  # paused - and the queue starts the next waiting one in its slot
+    r.click(row.locator("button:has(svg.lucide-play)").first, 0.6)
+    r.wait(1.8)  # resumed: no free slot, so it joins the waiting list
+    r.glide(1415, 300, 0.7)  # off the list: a row passing under a still pointer would pop its preview
     item = p.locator("text=Deep Zoom - Mandelbrot Odyssey.webm").first
     b = item.bounding_box()
-    r.scroll(b["y"] - 560, 1.4)  # bring the finished library into view, the row low on screen
-    r.wait(0.4)
-    r.to(item, 0.7)
-    r.wait(3.6)  # the thumbnail carousel pops above the row
-    r.glide(1250, 200, 0.5)
-    r.wait(1.0)
-
+    r.scroll(b["y"] - 560, 1.2)
+    r.wait(0.3)
+    r.to(item, 0.6)
+    r.wait(3.2)  # the thumbnail carousel
+    r.glide(1415, 200, 0.4)
+    r.wait(0.6)
 
 def take_addurl(r):
+    """Paste a URL, see the formats, pick 4K, start it: one steady shot of the dialog."""
     p = r.page
-    r.wait(0.6)
-    r.click(p.locator("button:has(svg.lucide-plus)").last, 0.8)
-    r.wait(0.7)
-    box = p.locator("input[placeholder^='https://youtube.com']").first
-    r.click(box, 0.5)
-    r.type("https://www.youtube.com/watch?v=glacier-lagoon", 30)
     r.wait(0.3)
-    p.keyboard.press("Enter")
-    r.wait(2.0)
-    fmt = p.locator("text=2160p (4K)").first
-    try:
-        r.click(fmt, 0.7)
-    except Exception:  # noqa: BLE001
-        pass
-    r.wait(0.8)
-    btn = p.get_by_role("button", name="Download").last
-    r.click(btn, 0.7)
-    r.wait(2.5)
+    r.click(p.locator("button:has(svg.lucide-plus)").last, 0.6)
+    r.wait(0.5)
+    box = p.locator("input[placeholder^='https://youtube.com']").first
+    r.click(box, 0.4)
+    r.type("https://youtu.be/glacier-lagoon", 26)
+    r.wait(0.25)
+    r.click(p.get_by_role("button", name="Check URL"), 0.4)
+    r.wait(1.1)
+    r.click(p.locator("text=2160p (4K)").first, 0.5)
+    r.wait(0.5)
+    r.click(p.get_by_role("button", name="Download").last, 0.5)
+    r.wait(2.2)
 
 
 def take_seedbox(r):
+    """Seedbox usage + watched folders; pull a folder home; the two torrent clients; a torrent's files."""
     p = r.page
-    r.wait(1.6)
+    r.wait(1.4)
+    row = p.locator("div", has_text="Open.Source.Film.Festival.Shorts.2026").locator("button", has_text="Download").first
+    r.click(row, 0.8)
+    r.wait(2.0)  # the pull starts: live progress on the row
     r.click(p.get_by_text("Transmission (", exact=False).first, 0.7)
-    r.wait(2.2)
-    r.click(p.get_by_text("qBittorrent (", exact=False).first, 0.6)
-    r.wait(1.6)
-    r.click(p.get_by_text("Harbour Lights S01", exact=True).first, 0.7)
-    r.wait(2.4)
-    r.glide(900, 600, 0.8)
     r.wait(2.0)
-
+    r.click(p.get_by_text("qBittorrent (", exact=False).first, 0.6)
+    r.wait(1.4)
+    r.click(p.get_by_text("Harbour Lights S01", exact=True).first, 0.7)
+    r.wait(2.2)
+    r.glide(900, 600, 0.8)
+    r.wait(1.5)
 
 def take_queue(r):
+    """The waiting list: drag one to the front, stop everything, resume everything."""
     p = r.page
-    r.wait(0.8)
+    r.wait(0.6)
     r.click(p.locator("[aria-label^='Download queue']").first, 0.8)
-    r.wait(1.4)
+    r.wait(1.2)
     grip = p.locator("[aria-label^='Reorder Starfall']").first
     target = p.locator("[aria-label^='Reorder Fable']").first
-    r.to(grip, 0.7)
+    r.to(grip, 0.6)
     b = target.bounding_box()
     p.mouse.down()
     r.wait(0.15)
     r.glide(r.mx, r.my - 8, 0.15)
-    r.glide(r.mx, b["y"] + 4, 1.0)
-    r.wait(0.25)
+    r.glide(r.mx, b["y"] + 4, 0.9)
+    r.wait(0.2)
     p.mouse.up()
-    r.wait(1.0)
-    r.to(p.locator("[aria-label^='Start Midnight']").first, 0.8)  # "start now", hovered only
+    r.wait(1.2)
+    r.click(p.get_by_role("button", name="Stop all").first, 0.7)
+    r.wait(0.6)
+    r.click(p.get_by_role("button", name="Stop all").last, 0.5)  # the inline confirm
     r.wait(2.0)
-
+    r.click(p.get_by_role("button", name="Resume all").first, 0.7)
+    r.wait(2.6)
 
 def take_rename(r):
     p = r.page
@@ -228,23 +236,33 @@ def take_rename(r):
 
 
 def take_files(r):
+    """Into a folder, grid view with contact sheets, select two videos, copy, paste on another disk."""
     p = r.page
-    r.wait(0.8)
+    r.wait(0.6)
     r.click(p.locator("[data-path='/tmp/media/Videos']").first, 0.7)
-    r.wait(1.2)
+    r.wait(1.0)
     grid = p.locator("button[title='Grid view']")
     if grid.count():
         r.click(grid.first, 0.6)
-    r.wait(2.2)
+    r.wait(2.4)
     cells = p.locator("img.thumb-sheet")
     try:
-        r.to(cells.nth(1), 0.8)
-        r.wait(2.2)
-        r.to(cells.nth(4), 0.6)
-        r.wait(2.0)
+        r.to(cells.nth(2), 0.7)
+        r.wait(1.6)
     except Exception:  # noqa: BLE001
-        r.wait(4)
-
+        r.wait(1.6)
+    p.keyboard.down("Control")
+    for name in ("Deep Zoom - Mandelbrot Odyssey.webm", "Neon Garden - Generative Art.webm"):
+        r.click(p.locator(f"[data-path$='{name}']").first, 0.5)
+        r.wait(0.25)
+    p.keyboard.up("Control")
+    r.wait(0.8)
+    r.click(p.get_by_role("button", name="Copy").last, 0.7)
+    r.wait(0.6)
+    r.click(p.get_by_text("Backup", exact=True).first, 0.8)
+    r.wait(1.2)
+    r.click(p.get_by_role("button", name="Paste here").first, 0.7)
+    r.wait(2.6)
 
 def take_player(r):
     p = r.page
