@@ -912,6 +912,8 @@ export interface TorrentClientConfig {
   local_dir: string;
   /** Stop a torrent seeding as soon as its download finishes. */
   stop_on_complete: boolean;
+  /** Pull a torrent to DownLee on its own once it finishes on the VPS. */
+  auto_pull: boolean;
   /** Left out of the VPS tabs and the add dialog unless secured items are shown. */
   hidden: boolean;
 }
@@ -946,6 +948,19 @@ export async function setStopOnComplete(
   client: TorrentClient, enabled: boolean
 ): Promise<{ status?: string; stop_on_complete?: boolean; error?: string }> {
   const response = await authFetch(`/api/settings/torrent/stop-on-complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client, enabled }),
+  });
+  if (response.status === 401) { clearToken(); window.location.reload(); }
+  return response.json();
+}
+
+/** Flip 'pull to DownLee when complete' for one client without resaving its config. */
+export async function setAutoPull(
+  client: TorrentClient, enabled: boolean
+): Promise<{ status?: string; auto_pull?: boolean; error?: string }> {
+  const response = await authFetch(`/api/settings/torrent/auto-pull`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client, enabled }),

@@ -179,6 +179,8 @@ def _normalize(t):
         "temp_dir": t.get("download_path") or None,
         "error": None,
         "added_date": t.get("added_on") or 0,
+        # qBittorrent reports -1 (or 0) until it completes.
+        "done_date": t.get("completion_on") if isinstance(t.get("completion_on"), int) and t.get("completion_on") > 0 else 0,
         "peers_connected": (t.get("num_seeds") or 0) + (t.get("num_leechs") or 0),
         "seeds_connected": t.get("num_seeds") or 0,
         "leeches_connected": t.get("num_leechs") or 0,

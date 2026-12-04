@@ -402,3 +402,28 @@ def test_a_file_not_at_its_final_path_is_found_in_its_torrents_temp_dir(monkeypa
 
     assert tmod.locate_torrent_file('/dl/Show/ep01.mkv', Sftp()) == '/qtemp/Show/ep01.mkv'
     assert tmod.locate_torrent_file('/elsewhere/ep01.mkv', Sftp()) is None
+
+
+# --- done_date (what auto-pull compares against) ---------------------------
+
+def test_transmission_reports_when_it_finished():
+    assert tnorm(doneDate=1700000123)['done_date'] == 1700000123
+    assert tnorm()['done_date'] == 0
+
+
+@pytest.mark.parametrize('raw,expected', [(1700000123, 1700000123), (-1, 0), (0, 0), (None, 0)])
+def test_qbittorrent_reports_when_it_finished(raw, expected):
+    assert qbit._normalize({'name': 'A', 'hash': 'a', 'state': 'uploading',
+                            'completion_on': raw})['done_date'] == expected
+
+
+def test_transmission_list_asks_for_done_date(monkeypatch):
+    seen = {}
+
+    def rpc(method, args=None, config=None, timeout=20):
+        seen['fields'] = args['fields']
+        return {'torrents': []}
+
+    monkeypatch.setattr(tor, 'transmission_rpc', rpc)
+    tor.transmission_list({})
+    assert 'doneDate' in seen['fields']

@@ -274,6 +274,7 @@ Access/refresh token pair. Access tokens are short (`ACCESS_TOKEN_MINUTES`, defa
   The normalized shape carries `force_start` - qBittorrent reports it per torrent (plus the `forcedDL`/`forcedUP` states as a second witness), while Transmission has **no persistent forced flag** (`torrent-start-now` jumps the queue once and nothing records it), so it is `None` there. The UI only lights up on `=== true`: null is "can't tell", not "not forced". A forced row also gets a "Forced" badge, since the status label still just reads "downloading", and the panel's status dropdown carries a **`Forced (n)`** entry (reserved value `@forced`, so it can't collide with a real status) to list just those - shown only when there are any, which means never on Transmission.
 - **`To be downloaded (n)`** (reserved value `@todo`) is the other pseudo-status: finished on the VPS but not yet pulled to DownLee - the queue of things still to fetch. A failed or stopped transfer counts, because the file still is not here. `downleeState()` derives the transfer state (server's `downlee` match, overridden by the WebSocket-fed downloads list while a pull runs) and `isPendingPull()` the predicate; both the filter and the row read them, so the count and what the row shows cannot drift.
 - `POST /api/settings/torrent/stop-on-complete` - `{client, enabled}`; its own route so the toggle doesn't round-trip (and risk clobbering) the whole client config
+- `POST /api/settings/torrent/auto-pull` - `{client, enabled}` (default off). Switching it on stamps `auto_pull_since` (unix s; re-enabling keeps the first stamp, disabling drops it); a full config save carries both over. See *Auto-pull* below
 - `POST /api/settings/torrent/hidden` - `{client, hidden}` (default off; carried over by a full save like `stop_on_complete`). A hidden client is left out of the VPS page tabs and the add dialog's client picker unless secured items are shown (double-click Live, the same `showSecured` that reveals secured sources); Settings and the Telegram routing still list it, and a bookmarked tab URL falls back to Files
 - Temp folder: `apply_torrent_session()` pushes the incomplete/temp dir (Transmission `session-set incomplete-dir`; qBittorrent `setPreferences temp_path`), applied on config save + re-applied before each add. The client downloads into the temp dir, then moves to the torrent's download dir on completion.
 - Frontend: Settings → VPS shows a `TorrentClientCard` per client; the VPS page has per-client tabs (Files · Transmission · qBittorrent), each its own `TorrentStatusPanel` (hash-based multi-select). Pasted magnets pick the client in `AddUrlModal`.
@@ -302,6 +303,39 @@ DownLee that upload is only spending the VPS's bandwidth.
   it. `TORRENT_WATCH=0` disables the thread outright.
 - A client being unreachable is logged at debug and retried next tick; a failed
   stop is not marked handled, so it is retried too.
+
+#### Auto-pull (finished torrent -> DownLee, unattended)
+
+The same watcher tick also pulls: with `auto_pull` on for a client, a torrent
+that finishes on the VPS is handed to `vps_downloader.start_download(<content_path>,
+total_size, dest=<local_dir or None>)` - exactly what the panel's "To DownLee"
+button does, so the queue, resume, the watchdog and rename rules all apply, and
+the transfer appears in the downloads list through the usual `download:new`.
+Nothing torrent-related runs on the home server: the watcher only talks to the
+client's WebUI/RPC and then SFTP.
+
+- **Only what finishes after it was switched on**: `done_date >= auto_pull_since`.
+  The normalized torrent shape carries `done_date` for this (Transmission
+  `doneDate`, qBittorrent `completion_on`; 0 = not finished/unknown). Switching
+  it on must not pull the client's whole history; a config with the flag but no
+  stamp pulls nothing.
+- **Ready = `seeding`/`seed-wait`/`completed` at 100%**, never the raw percentage
+  alone (same move race as the stop). `completed` is where the stop leaves it;
+  pull runs before stop on a tick.
+- **Never a second pull.** Matching lives in `web_app/torrent_pull.py`, shared
+  with the list route's `downlee` annotation (moved out of the route closure so
+  the two can't disagree): a torrent with any VPS transfer record - by path,
+  basename fallback - is skipped, **soft-deleted records included**
+  (`vps_transfer_index(include_deleted=True)`), because deleting a download is a
+  decision the automation must not undo. Bytes already on disk count too
+  (`fully_on_disk`). The list annotation still ignores deleted records, so the
+  button is offered again by hand.
+- Refused starts (VPS not configured, SFTP down, raising handler) are retried on
+  later ticks up to `MAX_PULL_ATTEMPTS` (5), then logged and dropped; no web app
+  wired yet (startup) is not an attempt. `_pulled`/`_pull_attempts` are in memory
+  and pruned to what the client still lists, like `_handled`.
+- UI: a "Pull to DownLee when complete" switch on each `TorrentClientCard`
+  (`useSetAutoPull`), saved on flip, naming the local folder it lands in.
 
 ### Scheduled Jobs
 

@@ -21,7 +21,7 @@ const apiConfig = (over: Partial<api.TelegramApiConfig> = {}): api.TelegramApiCo
 });
 const clientConfig = (configured: boolean): api.TorrentClientConfig => ({
   configured, url: '', username: '', has_password: false, download_dir: '', incomplete_dir: '', local_dir: '',
-  stop_on_complete: true, hidden: false,
+  stop_on_complete: true, auto_pull: false, hidden: false,
 });
 const torrentConfig = (transmission = false, qbittorrent = false): api.TorrentConfig => ({
   transmission: clientConfig(transmission), qbittorrent: clientConfig(qbittorrent), telegram_default: null,

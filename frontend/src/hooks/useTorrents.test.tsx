@@ -7,7 +7,7 @@ import { deferred } from '../test/fixtures';
 import {
   useTorrentConfig, useTorrentList, useTorrentDetails, useSetTorrentFilePriority, useRenameTorrent,
   useDownloadTorrentFiles, useSaveTorrentConfig, useDeleteTorrentConfig, useTestTorrentConnection,
-  useSetTelegramDefault, useSetStopOnComplete, useSetTorrentHidden, useTorrentAction, useAddTorrent, useAddTorrentFile,
+  useSetTelegramDefault, useSetStopOnComplete, useSetAutoPull, useSetTorrentHidden, useTorrentAction, useAddTorrent, useAddTorrentFile,
 } from './useTorrents';
 
 vi.mock('../api', () => ({
@@ -15,7 +15,7 @@ vi.mock('../api', () => ({
   setTorrentFilePriority: vi.fn(), renameTorrent: vi.fn(), downloadTorrentFiles: vi.fn(),
   saveTorrentConfig: vi.fn(), deleteTorrentConfig: vi.fn(), testTorrentConnection: vi.fn(),
   setTelegramDefault: vi.fn(), torrentAction: vi.fn(), addTorrent: vi.fn(), addTorrentFile: vi.fn(),
-  setStopOnComplete: vi.fn(), setTorrentHidden: vi.fn(),
+  setStopOnComplete: vi.fn(), setAutoPull: vi.fn(), setTorrentHidden: vi.fn(),
 }));
 
 beforeEach(() => { vi.resetAllMocks(); });
@@ -150,6 +150,7 @@ describe('client config mutations', () => {
     ['delete', useDeleteTorrentConfig, 'deleteTorrentConfig', 'transmission', ['transmission']],
     ['telegram default', useSetTelegramDefault, 'setTelegramDefault', null, [null]],
     ['stop on complete', useSetStopOnComplete, 'setStopOnComplete', { client: 'qbittorrent', enabled: false }, ['qbittorrent', false]],
+    ['auto pull', useSetAutoPull, 'setAutoPull', { client: 'qbittorrent', enabled: true }, ['qbittorrent', true]],
     ['hidden', useSetTorrentHidden, 'setTorrentHidden', { client: 'transmission', hidden: true }, ['transmission', true]],
   ] as const)('%s refreshes the torrent tree and the Telegram settings (per-channel picker)', async (_n, hook, fn, vars, expected) => {
     vi.mocked(api[fn] as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({});
