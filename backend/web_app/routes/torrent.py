@@ -2,6 +2,7 @@ import os
 import json
 import asyncio
 import posixpath
+import time
 import jwt
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -19,10 +20,13 @@ from backend.web_app.torrent import (
     torrent_test, torrent_add_magnet, torrent_add_file, torrent_list, torrent_control,
     torrent_details, torrent_set_file_priority, torrent_rename,
     torrent_temp_dirs, torrent_file_candidates,
-    stop_on_complete_enabled,
+    stop_on_complete_enabled, auto_pull_enabled,
 )
 from backend.web_app.vps import load_vps_credentials, annotate_vps_folders, open_vps_sftp
 from backend.web_app.helpers import candidate_file_paths, local_copy_exists
+from backend.web_app.torrent_pull import (
+    ON_DISK, annotate_downlee_transfers, downlee_block, local_base,
+)
 
 
 class TorrentRoutesMixin:
@@ -39,6 +43,7 @@ class TorrentRoutesMixin:
                 "incomplete_dir": sub.get("incomplete_dir", ""),
                 "local_dir": sub.get("local_dir", ""),
                 "stop_on_complete": stop_on_complete_enabled(sub),
+                "auto_pull": auto_pull_enabled(sub),
                 "hidden": bool(sub.get("hidden", False)),
             }
 
@@ -94,6 +99,10 @@ class TorrentRoutesMixin:
                                     else stop_on_complete_enabled(prev),
                 "hidden": bool(data["hidden"]) if "hidden" in data
                           else bool(prev.get("hidden", False)),
+                # Auto-pull has its own route (it stamps when it was switched
+                # on), so a connection save only carries it over.
+                "auto_pull": auto_pull_enabled(prev),
+                "auto_pull_since": prev.get("auto_pull_since"),
             }
             # If this is the only configured client and no Telegram default is
             # set yet, make it the default so Telegram magnets work out of the box.
@@ -134,6 +143,32 @@ class TorrentRoutesMixin:
             if not sub.get("url"):
                 return jsonify({"error": f"{client} is not configured"}), 400
             sub["stop_on_complete"] = bool(data.get("enabled"))
+            settings[client] = sub
+            write_torrent_settings(settings)
+            return jsonify({"status": "saved", **_client_summary(settings, client)})
+
+        @self.app.route("/api/settings/torrent/auto-pull", methods=["POST"])
+        @token_required
+        def set_auto_pull():
+            """Toggle 'pull to DownLee when complete' for one client:
+            {client, enabled}. Switching it on stamps `auto_pull_since`, and
+            only torrents that finish after that are pulled - turning it on
+            must not start a transfer for every torrent already on the box.
+            Re-sending `enabled: true` keeps the original stamp."""
+            data = request.json or {}
+            client = (data.get("client") or "").strip()
+            if client not in CLIENTS:
+                return jsonify({"error": "Unknown torrent client"}), 400
+            settings = read_torrent_settings()
+            sub = settings.get(client) or {}
+            if not sub.get("url"):
+                return jsonify({"error": f"{client} is not configured"}), 400
+            enabled = bool(data.get("enabled"))
+            if enabled and not auto_pull_enabled(sub):
+                sub["auto_pull_since"] = int(time.time())
+            elif not enabled:
+                sub.pop("auto_pull_since", None)
+            sub["auto_pull"] = enabled
             settings[client] = sub
             write_torrent_settings(settings)
             return jsonify({"status": "saved", **_client_summary(settings, client)})
@@ -266,86 +301,6 @@ class TorrentRoutesMixin:
                 "download_dir": download_dir or None,
             })
 
-        def _local_base(client, remote):
-            """The home-server folder a pull of `remote` lands under: the
-            client's `local_dir`, else the 'vps' spec for that path - the same
-            choice the VPS handler and the per-file pull make."""
-            from backend.config import DOWNLOAD_DIR
-            from backend.utils import resolve_spec, spec_folder
-            local_dir = ((read_torrent_settings().get(client) or {}).get("local_dir") or "").strip()
-            if local_dir:
-                return Path(local_dir)
-            return spec_folder(resolve_spec('vps', path=remote), DOWNLOAD_DIR / "VPS")
-
-        def _local_size(path):
-            """Bytes on the home server at `path` (a file, or a folder summed)."""
-            try:
-                if path.is_file():
-                    return path.stat().st_size
-                if path.is_dir():
-                    total = 0
-                    for root, _dirs, names in os.walk(path):
-                        for n in names:
-                            try:
-                                total += os.path.getsize(os.path.join(root, n))
-                            except OSError:
-                                pass
-                    return total
-            except OSError:
-                pass
-            return 0
-
-        # Already on the home server, though no transfer record says so - pulled
-        # as part of the whole torrent, or a pull whose record is gone. Shaped
-        # like a finished transfer so the UI shows it as downloaded.
-        ON_DISK = {"id": None, "message_id": None, "status": "done", "progress": 100, "on_disk": True}
-
-        def _annotate_downlee_transfers(torrents, client):
-            """Tag each torrent with the VPS->DownLee transfer that already pulled it.
-
-            The UI reads this to show "Downloaded" instead of offering the pull
-            again. Matching is by the remote path the download button uses (the
-            client's `content_path` - where the files really are, which for a
-            qBittorrent torrent need not be <download_dir>/<name>), falling back
-            to the basename of the recorded path: a torrent finished through the
-            Telegram flow is
-            pulled from whichever directory it sat in at the time (temp or
-            final), so the exact path can differ from the one it has now.
-            Downloads are newest-first, so the fallback picks the latest attempt."""
-            by_path, by_name = {}, {}
-            for d in get_db().get_all_downloads():
-                if d.get("downloaded_from") != "vps" or not d.get("url"):
-                    continue
-                remote = d["url"]
-                by_path.setdefault(remote, d)
-                by_name.setdefault(posixpath.basename(remote.rstrip("/")), d)
-            for t in torrents:
-                name = t.get("name") or ""
-                path = t.get("content_path") or posixpath.join((t.get("download_dir") or "").rstrip("/"), name)
-                on_disk = posixpath.basename(path.rstrip("/"))
-                dl = by_path.get(path) or by_name.get(on_disk) or by_name.get(name)
-                t["downlee"] = _downlee_block(dl)
-                # No transfer for the whole torrent, but every byte may already
-                # be here - its files pulled one by one, say.
-                size = t.get("total_size") or 0
-                if (t["downlee"] is None and (t.get("percent_done") or 0) >= 100 and size
-                        and on_disk and _local_size(_local_base(client, path) / on_disk) >= size):
-                    t["downlee"] = dict(ON_DISK)
-            return torrents
-
-        def _downlee_block(dl):
-            """The `downlee` annotation for a matched transfer. A finished pull
-            whose local copy has been deleted since reads as never pulled, so
-            the UI offers the download again instead of claiming it's here."""
-            if not dl or (dl.get("status") == "done" and not local_copy_exists(dl)):
-                return None
-            return {
-                "id": dl["id"],
-                "message_id": dl.get("message_id"),
-                "status": dl.get("status"),
-                "progress": dl.get("progress") or 0,
-            }
-
         @self.app.route("/api/torrent/list", methods=["GET"])
         @token_required
         def list_torrents():
@@ -361,7 +316,7 @@ class TorrentRoutesMixin:
                 torrents = torrent_list(client)
             except ValueError as e:
                 return jsonify({"configured": True, "error": str(e)}), 502
-            return jsonify({"configured": True, "torrents": _annotate_downlee_transfers(torrents, client)})
+            return jsonify({"configured": True, "torrents": annotate_downlee_transfers(torrents, client)})
 
         @self.app.route("/api/torrent/details", methods=["GET"])
         @token_required
@@ -390,7 +345,7 @@ class TorrentRoutesMixin:
             dl_dir = details["torrent"].get("download_dir") or ""
             for f in details["files"]:
                 remote = _file_remote_path(dl_dir, f["path"])
-                f["downlee"] = _downlee_block(by_path.get(remote))
+                f["downlee"] = downlee_block(by_path.get(remote))
                 if f["downlee"] is None and _file_on_disk(client, remote, f):
                     f["downlee"] = dict(ON_DISK)
             return jsonify(details)
@@ -402,7 +357,7 @@ class TorrentRoutesMixin:
             parts = (f.get("path") or "").split("/")
             if not f.get("path") or f["path"].startswith("/") or any(p in ("", ".", "..") for p in parts):
                 return None
-            return _local_base(client, remote).joinpath(*parts)
+            return local_base(client, remote).joinpath(*parts)
 
         def _file_on_disk(client, remote, f):
             """The whole file is already on the home server (a shorter one is a

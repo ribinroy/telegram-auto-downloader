@@ -481,3 +481,63 @@ def test_details_recognise_a_file_saved_under_its_renamed_name(
         assert body['files'][0]['downlee']['on_disk'] is True
     finally:
         invalidate_rules_cache()
+
+
+# --- auto-pull -------------------------------------------------------------
+
+def _raw(db, client='transmission'):
+    from backend.web_app.torrent import read_torrent_settings
+    return read_torrent_settings()[client]
+
+
+def test_auto_pull_defaults_to_off(client, db, configured):
+    body = client.get('/api/settings/torrent', headers=configured).get_json()
+    assert body['transmission']['auto_pull'] is False
+
+
+def test_switching_auto_pull_on_stamps_when(client, db, configured, monkeypatch):
+    monkeypatch.setattr(troute.time, 'time', lambda: 1_700_000_000.5)
+    res = client.post('/api/settings/torrent/auto-pull', headers=configured,
+                      json={'client': 'transmission', 'enabled': True})
+    assert res.status_code == 200 and res.get_json()['auto_pull'] is True
+    assert _raw(db)['auto_pull_since'] == 1_700_000_000
+    assert not _raw(db, 'qbittorrent').get('auto_pull')         # untouched
+
+
+def test_switching_it_on_again_keeps_the_first_stamp(client, db, configured, monkeypatch):
+    """Otherwise a double click would skip whatever finished in between."""
+    monkeypatch.setattr(troute.time, 'time', lambda: 100)
+    client.post('/api/settings/torrent/auto-pull', headers=configured,
+                json={'client': 'transmission', 'enabled': True})
+    monkeypatch.setattr(troute.time, 'time', lambda: 200)
+    client.post('/api/settings/torrent/auto-pull', headers=configured,
+                json={'client': 'transmission', 'enabled': True})
+    assert _raw(db)['auto_pull_since'] == 100
+
+
+def test_switching_it_off_clears_the_stamp(client, db, configured):
+    client.post('/api/settings/torrent/auto-pull', headers=configured,
+                json={'client': 'transmission', 'enabled': True})
+    client.post('/api/settings/torrent/auto-pull', headers=configured,
+                json={'client': 'transmission', 'enabled': False})
+    raw = _raw(db)
+    assert raw['auto_pull'] is False and 'auto_pull_since' not in raw
+
+
+def test_a_full_save_carries_auto_pull_over(client, db, configured):
+    client.post('/api/settings/torrent/auto-pull', headers=configured,
+                json={'client': 'transmission', 'enabled': True})
+    since = _raw(db)['auto_pull_since']
+    client.post('/api/settings/torrent', headers=configured,
+                json={'client': 'transmission', 'url': 'http://box:9091', 'auto_pull': False})
+    raw = _raw(db)
+    assert raw['auto_pull'] is True and raw['auto_pull_since'] == since
+
+
+@pytest.mark.parametrize('body,status', [
+    ({'client': 'deluge', 'enabled': True}, 400),
+    ({'client': 'transmission', 'enabled': True}, 400),   # not configured
+])
+def test_auto_pull_refuses_bad_clients(client, db, auth, body, status):
+    res = client.post('/api/settings/torrent/auto-pull', headers=auth, json=body)
+    assert res.status_code == status

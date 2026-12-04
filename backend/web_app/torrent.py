@@ -96,6 +96,22 @@ def stop_on_complete_enabled(sub: dict) -> bool:
     return bool((sub or {}).get("stop_on_complete", True))
 
 
+def auto_pull_enabled(sub: dict) -> bool:
+    """Whether a client's finished torrents are pulled to DownLee on their own.
+
+    Defaults to off: it starts transfers to the home server unasked, so it is
+    something a user opts into, not something a config save turns on."""
+    return bool((sub or {}).get("auto_pull", False))
+
+
+def auto_pull_since(sub: dict):
+    """Unix time auto-pull was switched on, or None. Only torrents that finish
+    after it are pulled - switching it on must not pull the client's whole
+    back catalogue."""
+    since = (sub or {}).get("auto_pull_since")
+    return since if isinstance(since, (int, float)) and since > 0 else None
+
+
 def load_torrent_config(client):
     """Load a client's config with the password decrypted, plus a `client` key.
     Returns None when that client is not configured."""
@@ -247,6 +263,9 @@ def _transmission_normalize(t):
         if t.get("downloadDir") and t.get("name") else None,
         "error": t.get("errorString") or None,
         "added_date": t.get("addedDate") or 0,
+        # When it finished downloading (0 = not yet, or unknown) - what
+        # auto-pull compares against the moment it was switched on.
+        "done_date": t.get("doneDate") or 0,
         "peers_connected": t.get("peersConnected") or 0,
         "seeds_connected": t.get("peersSendingToUs") or 0,
         "leeches_connected": t.get("peersGettingFromUs") or 0,
@@ -263,7 +282,7 @@ def transmission_list(cfg):
     fields = [
         "id", "name", "hashString", "status", "percentDone",
         "rateDownload", "rateUpload", "totalSize", "eta",
-        "downloadDir", "errorString", "addedDate",
+        "downloadDir", "errorString", "addedDate", "doneDate",
         "peersConnected", "peersSendingToUs", "peersGettingFromUs",
         "trackerStats",
     ]

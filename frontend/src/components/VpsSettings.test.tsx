@@ -13,7 +13,7 @@ vi.mock('../api', async (orig) => ({
   fetchVpsFolders: vi.fn(), addVpsFolders: vi.fn(), deleteVpsFolder: vi.fn(), updateVpsFolder: vi.fn(),
   fetchVpsFolderDeleteImpact: vi.fn(),
   fetchTorrentConfig: vi.fn(), saveTorrentConfig: vi.fn(), testTorrentConnection: vi.fn(), deleteTorrentConfig: vi.fn(),
-  setTelegramDefault: vi.fn(), setStopOnComplete: vi.fn(), setTorrentHidden: vi.fn(),
+  setTelegramDefault: vi.fn(), setStopOnComplete: vi.fn(), setAutoPull: vi.fn(), setTorrentHidden: vi.fn(),
 }));
 
 // The folder picker has its own tests; a stub that hands back a path keeps
@@ -44,7 +44,7 @@ const folder = (over: Partial<api.VpsWatchFolder> = {}): api.VpsWatchFolder => (
 
 const clientConfig = (over: Partial<api.TorrentClientConfig> = {}): api.TorrentClientConfig => ({
   configured: false, url: '', username: '', has_password: false, download_dir: '', incomplete_dir: '', local_dir: '',
-  stop_on_complete: true, hidden: false, ...over,
+  stop_on_complete: true, auto_pull: false, hidden: false, ...over,
 });
 const torrentConfig = (over: Partial<api.TorrentConfig> = {}): api.TorrentConfig => ({
   transmission: clientConfig(), qbittorrent: clientConfig(), telegram_default: null, ...over,
@@ -468,9 +468,10 @@ describe('VpsSettings - torrent clients', () => {
     expect(await screen.findByText('Failed to run connection test')).toBeInTheDocument();
   });
 
-  it('stop-on-complete and hidden save on their own, per client', async () => {
+  it('stop-on-complete, auto-pull and hidden save on their own, per client', async () => {
     vi.mocked(api.fetchTorrentConfig).mockResolvedValue(torrentConfig({ transmission: transmissionOn }));
     vi.mocked(api.setStopOnComplete).mockResolvedValue({ status: 'ok' } as Awaited<ReturnType<typeof api.setStopOnComplete>>);
+    vi.mocked(api.setAutoPull).mockResolvedValue({ status: 'ok' } as Awaited<ReturnType<typeof api.setAutoPull>>);
     vi.mocked(api.setTorrentHidden).mockResolvedValue({ status: 'ok' } as Awaited<ReturnType<typeof api.setTorrentHidden>>);
     renderWithClient(<VpsSettings />);
     await screen.findByText('hs@box.seedhost.eu:2222');
@@ -480,13 +481,18 @@ describe('VpsSettings - torrent clients', () => {
     expect(seed).toBeChecked();
     fireEvent.click(seed);
     await waitFor(() => expect(api.setStopOnComplete).toHaveBeenCalledWith('transmission', false));
+    // Auto-pull is off until asked for
+    const pull = screen.getByRole('checkbox', { name: /pull to downlee when complete/i });
+    expect(pull).not.toBeChecked();
+    fireEvent.click(pull);
+    await waitFor(() => expect(api.setAutoPull).toHaveBeenCalledWith('transmission', true));
     const hidden = screen.getByRole('checkbox', { name: /^hidden/i });
     expect(hidden).not.toBeChecked();
     fireEvent.click(hidden);
     await waitFor(() => expect(api.setTorrentHidden).toHaveBeenCalledWith('transmission', true));
     // An unconfigured client has no behaviour switches to flip
     card('qBittorrent').open();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
   });
 
   it('removing a client asks first, then deletes just that one', async () => {

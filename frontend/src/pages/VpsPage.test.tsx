@@ -39,7 +39,7 @@ const group = (over: Partial<api.VpsFolderGroup> = {}): api.VpsFolderGroup => ({
   path: '/home/hs/downloads', auto_sync: false, active: true, entries: [entry()], ...over,
 });
 const clientConfig = (configured: boolean, hidden = false): api.TorrentClientConfig => ({
-  configured, url: '', username: '', has_password: false, download_dir: '', incomplete_dir: '', local_dir: '', stop_on_complete: true, hidden,
+  configured, url: '', username: '', has_password: false, download_dir: '', incomplete_dir: '', local_dir: '', stop_on_complete: true, auto_pull: false, hidden,
 });
 const torrentConfig = (transmission: api.TorrentClientConfig, qbittorrent: api.TorrentClientConfig): api.TorrentConfig =>
   ({ transmission, qbittorrent, telegram_default: null });

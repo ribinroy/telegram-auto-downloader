@@ -3,6 +3,7 @@ import {
   fetchTorrentConfig, fetchTorrentList, fetchTorrentDetails, setTorrentFilePriority, renameTorrent, downloadTorrentFiles, saveTorrentConfig, deleteTorrentConfig,
   testTorrentConnection, setTelegramDefault, torrentAction, addTorrent, addTorrentFile,
   setStopOnComplete,
+  setAutoPull,
   setTorrentHidden,
   type TorrentClient, type TorrentActionName, type TorrentDetails, type TorrentFilePriority,
 } from '../api';
@@ -125,6 +126,16 @@ export function useSetStopOnComplete() {
   return useMutation({
     mutationFn: (vars: { client: TorrentClient; enabled: boolean }) =>
       setStopOnComplete(vars.client, vars.enabled),
+    onSuccess: invalidate,
+  });
+}
+
+/** Toggle 'pull to DownLee when complete' for one client. */
+export function useSetAutoPull() {
+  const invalidate = useInvalidateTorrent();
+  return useMutation({
+    mutationFn: (vars: { client: TorrentClient; enabled: boolean }) =>
+      setAutoPull(vars.client, vars.enabled),
     onSuccess: invalidate,
   });
 }
